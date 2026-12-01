@@ -79,3 +79,14 @@ test('peek returns the next N queue entries (feedBack#1095)', () => {
     assert.match(block, /index:\s*i/, 'peek entries must include index');
     assert.match(block, /total:\s*list\.length/, 'peek entries must include total');
 });
+
+test('arrangement pinning: unpinned slots inherit the last-played arrangement (feedBack#1095)', () => {
+    const src = appSource();
+    const block = extractBlock(src, 'window.feedBack.playQueue = (function () {');
+    // Must track _lastArrangement.
+    assert.match(block, /let\s+_lastArrangement\s*=\s*null/, 'must track _lastArrangement');
+    // Must check for nullish (not falsy) since 0 is a valid arrangement index.
+    assert.match(block, /pinned\s*!=\s*null/, 'must use nullish check (0 is valid)');
+    // Must reset on clear.
+    assert.match(block, /function\s+clear\s*\(\s*\)\s*\{[^}]*_lastArrangement\s*=\s*null/, 'clear must reset _lastArrangement');
+});

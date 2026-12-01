@@ -1370,9 +1370,12 @@ window.feedBack.playQueue = (function () {
     // started (a gig/album/playlist never advanced). This flag rides beside the
     // wrapper chain, not through it.
     let _internalPlay = false;
+    // Arrangement pinning (feedBack#1095): remember the last-played
+    // arrangement name so an unpinned queue slot inherits it on advance.
+    let _lastArrangement = null;
     const active = () => idx >= 0 && idx < list.length;
     const hasNext = () => active() && idx < list.length - 1;
-    function clear() { list = []; idx = -1; source = ''; arrangements = null; }
+    function clear() { list = []; idx = -1; source = ''; arrangements = null; _lastArrangement = null; }
     function _play(i) {
         const fn = list[i];
         // fromQueue is the in-band signal; _internalPlay is the out-of-band one
@@ -1380,7 +1383,13 @@ window.feedBack.playQueue = (function () {
         // suffices. playSong runs its clear-guard synchronously at entry, and the
         // wrapper chain reaches it synchronously, so the flag is still set then.
         _internalPlay = true;
-        window.playSong(encodeURIComponent(fn), arrangements ? arrangements[i] : undefined, { fromQueue: true });
+        // Arrangement pinning: if this slot has no pinned arrangement (null/
+        // undefined), inherit the one the user was just playing. Note: 0 is a
+        // valid arrangement index, so we check for nullish, not falsy.
+        const pinned = arrangements ? arrangements[i] : null;
+        const arr = (pinned != null) ? pinned : (_lastArrangement != null ? _lastArrangement : undefined);
+        if (pinned != null) _lastArrangement = pinned;
+        window.playSong(encodeURIComponent(fn), arr, { fromQueue: true });
     }
     function start(files, opts) {
         files = (files || []).filter(Boolean);
