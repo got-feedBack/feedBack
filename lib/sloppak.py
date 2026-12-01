@@ -121,6 +121,33 @@ def partition_stems(stems: list[dict]) -> tuple[dict | None, list[dict]]:
     return full, [s for s in stems if str(s.get("id", "")) != FULL_MIX_STEM_ID]
 
 
+# Name keywords that mark a manifest arrangement entry as a drum part. Shared
+# by the library scanner (extract_meta) so "is this a drum part?" is answered
+# consistently (feedBack#1027, requested on #1017). Kept here — not imported
+# from gp2rs — because extract_meta is the fast metadata path and gp2rs pulls
+# in the heavy `guitarpro` dependency.
+DRUM_NAME_KEYWORDS = ("drum", "drums", "percussion", "drum kit", "drumkit")
+
+
+def _arrangement_entry_is_drum(entry: object) -> bool:
+    """Whether a manifest `arrangements[]` entry names a drum part.
+
+    True when the editor `type` is drums/drum OR the arrangement name carries a
+    drum keyword. extract_meta() uses this to decide whether a pack already
+    advertises a drum arrangement — so a drum+bass pack whose editor stripped
+    the drum arrangement down to a top-level `drum_tab` still surfaces Drums in
+    the library index, matching the player's arrangement picker (feedBack#1027).
+    The loader's stricter type-only routing rule stays separate.
+    """
+    if not isinstance(entry, dict):
+        return False
+    etype = str(entry.get("type") or "").strip().lower()
+    if etype in ("drums", "drum"):
+        return True
+    name = str(entry.get("name") or "").strip().lower()
+    return any(kw in name for kw in DRUM_NAME_KEYWORDS)
+
+
 def _resolve_pack_path(source_dir: Path, rel: str, label: str) -> Path | None:
     """Resolve a manifest-relative path, contained inside the pack. None if not.
 
@@ -1534,6 +1561,18 @@ def extract_meta(path: Path) -> dict:
                 "notes": 0,  # unknown without loading; fine for the index
             }
         )
+    # A drum+bass (or drum-only) pack ships its drum part as a top-level
+    # `drum_tab` — the editor strips the drum arrangement down to that key on
+    # save — so the manifest's `arrangements[]` carries no drum-named entry.
+    # Without this, the library index advertises no Drums arrangement while the
+    # player's picker (post-#1017) does, and the instrument filters lie. Append
+    # a metadata-only placeholder; the sort below places and indexes it.
+    drum_tab_rel = manifest.get("drum_tab")
+    if (
+        isinstance(drum_tab_rel, str) and drum_tab_rel.strip()
+        and not any(_arrangement_entry_is_drum(e) for e in arr_list)
+    ):
+        arrangements.append({"index": len(arrangements), "name": "Drums", "notes": 0})
     # Sort like archive path: Lead > Combo > Rhythm > Bass
     priority = {"Lead": 0, "Combo": 1, "Rhythm": 2, "Bass": 3}
     arrangements.sort(key=lambda a: priority.get(a["name"], 99))
