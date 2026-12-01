@@ -166,3 +166,29 @@ test('3D highway captures _ndHasProvider via bundle.getNoteStateProvider (feedBa
     assert.match(src, /if\s*\(\s*!_ndHasProvider\s*\|\|\s*dt\s*<\s*-NOTEDETECT_GEM_VERDICT_WINDOW\s*\)\s*return/,
         'drawNote smart-cull provider probe must gate on _ndHasProvider');
 });
+
+test('_paintGemGlow miss branch honors ns.color with a radial glow, ring, and light center tint (feedBack#1061)', () => {
+    const src = fs.readFileSync(primitivesJs, 'utf8');
+    const fn = extractBlock(src, 'function _paintGemGlow(hwState, cx, cy, r, stringIdx, ns)');
+    // The miss branch must use the provider's color, not a hardcoded red.
+    assert.match(fn, /ns\.state\s*===\s*['"]miss['"][\s\S]*ns\.color/,
+        'miss branch must read ns.color');
+    // Fallback to purple (#c04bff), deliberately away from the E string's red.
+    assert.match(fn, /['"]#c04bff['"]/,
+        'miss branch must fall back to purple #c04bff');
+    // No hardcoded red (#ff2828) in the miss branch.
+    assert.doesNotMatch(
+        fn.split('ns.state === \'miss\'')[1] || '',
+        /#ff2828/,
+        'miss branch must not use the old hardcoded red #ff2828'
+    );
+    // Radial glow to r·2.1.
+    assert.match(fn, /createRadialGradient\(\s*cx\s*,\s*cy\s*,\s*0\s*,\s*cx\s*,\s*cy\s*,\s*r\s*\*\s*2\.1\s*\)/,
+        'miss branch must render a radial glow to r*2.1');
+    // Crisp ring at r·1.2.
+    assert.match(fn, /arc\(\s*cx\s*,\s*cy\s*,\s*r\s*\*\s*1\.2\s*,\s*0\s*,\s*Math\.PI\s*\*\s*2\s*\)[\s\S]*stroke\(\s*\)/,
+        'miss branch must render a crisp ring at r*1.2');
+    // Light center tint at 0.32 * alpha.
+    assert.match(fn, /globalAlpha\s*=\s*0\.32\s*\*\s*a/,
+        'miss branch must keep the center tint light (0.32*alpha)');
+});

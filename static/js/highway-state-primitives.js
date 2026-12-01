@@ -92,10 +92,36 @@ export function _paintGemGlow(hwState, cx, cy, r, stringIdx, ns) {
     if (!ns || !hwState.ctx) return;
     hwState.ctx.save();
     if (ns.state === 'miss') {
-        hwState.ctx.globalAlpha = 0.4 * ns.alpha;
-        hwState.ctx.fillStyle = '#ff2828';
+        // Provider-driven miss color: a scorer can choose a non-colliding hue
+        // (e.g. purple to avoid the E string's red). Falls back to purple.
+        const missCol = ns.color || '#c04bff';
+        const a = ns.alpha;
+        // Radial glow to r·2.1 — reads at a glance the whole way down.
+        hwState.ctx.globalCompositeOperation = 'lighter';
+        hwState.ctx.globalAlpha = a;
+        const g = hwState.ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 2.1);
+        g.addColorStop(0, missCol);
+        g.addColorStop(0.5, missCol);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        hwState.ctx.fillStyle = g;
         hwState.ctx.beginPath();
-        hwState.ctx.arc(cx, cy, r * 1.05, 0, Math.PI * 2);
+        hwState.ctx.arc(cx, cy, r * 2.1, 0, Math.PI * 2);
+        hwState.ctx.fill();
+        // Crisp ring at r·1.2 — the "you missed this" boundary.
+        hwState.ctx.globalCompositeOperation = 'source-over';
+        hwState.ctx.globalAlpha = a;
+        hwState.ctx.strokeStyle = missCol;
+        hwState.ctx.lineWidth = Math.max(1.5, r * 0.18);
+        hwState.ctx.beginPath();
+        hwState.ctx.arc(cx, cy, r * 1.2, 0, Math.PI * 2);
+        hwState.ctx.stroke();
+        // Light center tint (0.32α) so the note color + fret number (drawn on
+        // top by the caller) stay readable.
+        hwState.ctx.globalCompositeOperation = 'source-over';
+        hwState.ctx.globalAlpha = 0.32 * a;
+        hwState.ctx.fillStyle = missCol;
+        hwState.ctx.beginPath();
+        hwState.ctx.arc(cx, cy, r * 0.85, 0, Math.PI * 2);
         hwState.ctx.fill();
         hwState.ctx.restore();
         return;
