@@ -8,15 +8,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- **Docker image build (`docker compose up`) failing with HTTP 404 (#1142).** The
-  pinned `BtbN/FFmpeg-Builds` tarballs (the `n7.1.5` 7.1 series) no longer exist
-  under the release tag, so the `ffmpeg-fetcher` stage's `curl` exited 22 and the
-  whole image build broke. Repinned to a current release
-  (`autobuild-2026-11-30-12-45`) and its `n8.1.3` gpl static `linux64`/`linuxarm64`
-  tarballs, recomputed both SHA256s, and aligned Stage 2's `FFMPEG_RELEASE`
-  re-declaration with Stage 1c so the `org.feedBack.ffmpeg.*` LABELs reflect the
-  actual build. The new tarballs carry `--enable-libvorbis` / `--enable-libopus`,
-  so the Sloppak `.ogg`/`.opus` output path is unaffected.
 - **Library index missing Drums for drum+bass (and drum-only) packs (#1027).**
   The editor strips a drum arrangement down to a top-level `drum_tab:` key on
   save, so the manifest's `arrangements[]` carried no drum-named entry. The
