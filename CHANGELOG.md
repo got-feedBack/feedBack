@@ -9,25 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Docker image build (`docker compose up`) failing with HTTP 404 (#1142).** The
-  pinned `BtbN/FFmpeg-Builds` tarballs (the `n7.1.5` 7.1 series) no longer exist
-  under the release tag, so the `ffmpeg-fetcher` stage's `curl` exited 22 and the
-  whole image build broke. Repinned to a current release
-  (`autobuild-2026-11-30-12-45`) and its `n8.1.3` gpl static `linux64`/`linuxarm64`
+  pinned `BtbN/FFmpeg-Builds` tarballs (the `n7.1.5-1` 7.1 series) no longer exist
+  under their release tag, so the `ffmpeg-fetcher` stage's `curl` exited 22 and the
+  whole image build broke. Repinned to a release that still ships 7.1
+  (`autobuild-2026-07-31-14-10`) and its `n7.1.5-12` gpl static `linux64`/`linuxarm64`
   tarballs, recomputed both SHA256s, and aligned Stage 2's `FFMPEG_RELEASE`
   re-declaration with Stage 1c so the `org.feedBack.ffmpeg.*` LABELs reflect the
-  actual build. The new tarballs carry `--enable-libvorbis` / `--enable-libopus`,
+  actual build. The tarballs carry `--enable-libvorbis` / `--enable-libopus`,
   so the Sloppak `.ogg`/`.opus` output path is unaffected.
-- **Library index missing Drums for drum+bass (and drum-only) packs (#1027).**
-  The editor strips a drum arrangement down to a top-level `drum_tab:` key on
-  save, so the manifest's `arrangements[]` carried no drum-named entry. The
-  player's arrangement picker synthesises a Drums placeholder for this shape
-  (post-#1017), but the library scanner path (`extract_meta`) read only
-  `manifest["arrangements"]` — the library's arrangement list and instrument
-  filters advertised no drums while the picker did. `extract_meta()` now appends
-  a metadata-only `Drums` entry when the manifest opts into a non-blank
-  `drum_tab` and no arrangement is drum-named (type `drums`/`drum` or a drum
-  keyword in the name), then lets the existing sort place and index it.
-  Reader-side only; the loader's type-only routing rule is untouched.
 
 ### Added
 - **Core reader for source rigs (feedpak 1.18.0).** A pack can declare what a
