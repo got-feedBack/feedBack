@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Docker image build (`docker compose up`) failing with HTTP 404 (#1142).** The
+  pinned `BtbN/FFmpeg-Builds` tarballs (the `n7.1.5-1` 7.1 series) no longer exist
+  under their release tag, so the `ffmpeg-fetcher` stage's `curl` exited 22 and the
+  whole image build broke. Repinned to a release that still ships 7.1
+  (`autobuild-2026-07-31-14-10`) and its `n7.1.5-12` gpl static `linux64`/`linuxarm64`
+  tarballs, recomputed both SHA256s, and aligned Stage 2's `FFMPEG_RELEASE`
+  re-declaration with Stage 1c so the `org.feedBack.ffmpeg.*` LABELs reflect the
+  actual build. The tarballs carry `--enable-libvorbis` / `--enable-libopus`,
+  so the Sloppak `.ogg`/`.opus` output path is unaffected.
+
 ### Added
 - **Core reader for source rigs (feedpak 1.18.0).** A pack can declare what a
   MIDI part should sound like by binding a rig; core now reads that binding and
