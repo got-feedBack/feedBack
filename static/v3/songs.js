@@ -946,6 +946,34 @@
     // Per-card action menu, built from the ui.library-card-injection registry
     // (core Edit/Retune + any plugin-registered actions).
     let _closeCardMenu = null;   // tears down the currently-open card menu + its document closer
+    // Queue tray (feedBack#1095): render the next N songs in the active queue.
+    // Called after add/remove/reorder/clear and on page load.
+    function _updateQueueTray() {
+        const tray = document.getElementById('v3-queue-tray');
+        const list = document.getElementById('v3-queue-list');
+        if (!tray || !list) return;
+        const q = window.feedBack && window.feedBack.playQueue;
+        if (!q || !q.active()) { tray.classList.add('hidden'); list.innerHTML = ''; return; }
+        tray.classList.remove('hidden');
+        const items = q.peek(10);
+        list.innerHTML = items.map((it, i) =>
+            '<div class="flex items-center gap-2 text-xs">' +
+            '<span class="text-fb-textDim w-5 text-right">' + (i + 1) + '</span>' +
+            '<span class="flex-1 truncate text-fb-text">' + esc(it.filename) + '</span>' +
+            '<button data-q-act="up" data-q-idx="' + it.index + '" class="text-fb-textDim hover:text-fb-text px-1" title="Move up">↑</button>' +
+            '<button data-q-act="rm" data-q-idx="' + it.index + '" class="text-fb-textDim hover:text-fb-accent px-1" title="Remove">✕</button>' +
+            '</div>').join('');
+        // Wire per-entry buttons.
+        list.querySelectorAll('[data-q-act]').forEach((b) => b.addEventListener('click', (e) => {
+            const act = b.getAttribute('data-q-act');
+            const idx = Number(b.getAttribute('data-q-idx'));
+            if (act === 'rm') { q.remove(idx); _updateQueueTray(); }
+            else if (act === 'up') {
+                if (idx > 0) { q.reorder(idx, idx - 1); _updateQueueTray(); }
+            }
+        }));
+    }
+
     function openCardMenu(cardEl, song, anchorBtn, pos) {
         // Fully close any already-open menu first — removing just the DOM node
         // (as before) would orphan its document-level click closer.
@@ -977,6 +1005,7 @@
             ...(state.provider === 'local' && song.is_split
                 ? [{ id: '__unsplit', label: 'Rejoin other versions' }] : []),
             { id: '__playlist', label: 'Add to playlist' },
+            { id: '__queue', label: 'Add to queue' },
             { id: '__save', label: 'Save for later' },
             // Artist page (PR-B, entry point 1) — local library only (the
             // page reads the local DB) and gated on the Settings toggle.
@@ -1030,6 +1059,13 @@
                 return;
             }
             if (id === '__playlist') { await addFilenamesToPlaylist([song.filename]); return; }
+            if (id === '__queue') {
+                if (window.feedBack && window.feedBack.playQueue) {
+                    window.feedBack.playQueue.add([song.filename]);
+                    _updateQueueTray();
+                }
+                return;
+            }
             if (id === '__save') { if (window.v3Saved) await window.v3Saved.toggle(song.filename); return; }
             if (id === '__artist') { openArtistPage(song.artist); return; }
             // Per-chart metadata actions follow the DISPLAYED chart (playTarget),
@@ -2458,7 +2494,8 @@
             '<div class="flex items-center justify-between gap-3 mb-4">' +
             '<div class="min-w-0"><h2 class="text-2xl font-bold text-fb-text truncate">' + esc(a.album) + '</h2>' +
             '<p class="text-sm text-fb-textDim truncate">' + esc(a.artist) + ' · ' + songs.length + ' track' + (songs.length === 1 ? '' : 's') + '</p></div>' +
-            (songs.length ? '<button data-album-playall class="bg-fb-primary hover:bg-fb-primaryHi text-white text-sm font-medium px-4 py-2 rounded-md shrink-0">▶ Play album</button>' : '') +
+            (songs.length ? '<button data-album-playall class="bg-fb-primary hover:bg-fb-primaryHi text-white text-sm font-medium px-4 py-2 rounded-md shrink-0">▶ Play album</button>' +
+              '<button data-album-queueall class="bg-fb-card/60 hover:bg-fb-card border border-fb-border/50 text-fb-text text-sm px-4 py-2 rounded-md shrink-0" title="Add all tracks to the queue">+ Queue album</button>' : '') +
             '</div>' +
             '<ul class="space-y-1">' + songs.map((s, i) =>
                 '<li><button data-album-track="' + i + '" class="w-full flex items-center gap-3 px-3 py-2 rounded-md hover:bg-white/5 text-left">' +
@@ -2470,6 +2507,14 @@
             if (!files.length) return;
             if (window.feedBack && window.feedBack.playQueue) window.feedBack.playQueue.start(files, { source: a.album });
             else if (typeof window.playSong === 'function') window.playSong(enc(files[0]));
+        });
+        host.querySelector('[data-album-queueall]')?.addEventListener('click', () => {
+            const files = songs.map((s) => s.filename).filter(Boolean);
+            if (!files.length) return;
+            if (window.feedBack && window.feedBack.playQueue) {
+                window.feedBack.playQueue.add(files, { source: a.album });
+                _updateQueueTray();
+            }
         });
         host.querySelectorAll('[data-album-track]').forEach((b) => b.addEventListener('click', () => {
             const s = songs[Number(b.getAttribute('data-album-track'))];
@@ -2778,7 +2823,8 @@
             '<div class="flex flex-wrap gap-2 mt-3">' +
             (songs.length
                 ? '<button data-ap-playall class="bg-fb-primary hover:bg-fb-primaryHi text-white text-sm font-medium px-4 py-2 rounded-md">▶ Play all</button>' +
-                  '<button data-ap-shuffle class="bg-fb-card/60 hover:bg-fb-card border border-fb-border/50 text-fb-text text-sm px-4 py-2 rounded-md">⇄ Shuffle</button>'
+                  '<button data-ap-shuffle class="bg-fb-card/60 hover:bg-fb-card border border-fb-border/50 text-fb-text text-sm px-4 py-2 rounded-md">⇄ Shuffle</button>' +
+                  '<button data-ap-queueall class="bg-fb-card/60 hover:bg-fb-card border border-fb-border/50 text-fb-text text-sm px-4 py-2 rounded-md" title="Add all songs to the queue (album/track order)">+ Queue all</button>'
                 : '') +
             '<button data-ap-smart class="bg-fb-card/60 hover:bg-fb-card border border-fb-border/50 text-fb-text text-sm px-4 py-2 rounded-md" title="A live playlist of everything by this artist — new songs join it automatically">Save as smart playlist</button>' +
             '</div>' +
@@ -2792,7 +2838,9 @@
         host.querySelector('[data-ap-back]')?.addEventListener('click', closeArtistPage);
         // Play all / Shuffle → the shared playQueue (same path as Play-album).
         const startQueue = (shuffle) => {
-            let files = songs.map((s) => s.filename).filter(Boolean);
+            // page.files is album/track order (the artist_page SQL); the
+            // `songs` array above is title-sorted from /api/library.
+            let files = (page.files || songs.map((s) => s.filename)).filter(Boolean);
             if (!files.length) return;
             if (shuffle) {
                 files = files.slice();
@@ -2807,6 +2855,14 @@
         };
         host.querySelector('[data-ap-playall]')?.addEventListener('click', () => startQueue(false));
         host.querySelector('[data-ap-shuffle]')?.addEventListener('click', () => startQueue(true));
+        host.querySelector('[data-ap-queueall]')?.addEventListener('click', () => {
+            const files = (page.files || songs.map((s) => s.filename)).filter(Boolean);
+            if (!files.length) return;
+            if (window.feedBack && window.feedBack.playQueue) {
+                window.feedBack.playQueue.add(files, { source: name });
+                _updateQueueTray();
+            }
+        });
         // Save as smart playlist (locked position 12): a rules-based
         // collection over the existing machinery — a LIVING query that
         // regenerates, never a completable checklist.
@@ -3700,6 +3756,18 @@
             '<button id="v3-songs-unmatched" title="Show only songs with no metadata match" class="' + ctrl + ((state.filters.match || []).includes('unmatched') ? ' bg-fb-primary text-white' : '') + '">Unmatched</button>' +
             '<button id="v3-songs-upload" class="' + ctrl + '">Upload</button>' +
             '</div></div></div>' +
+            // Queue tray (feedBack#1095): a compact panel below the toolbar that
+            // shows the next N songs in the active queue. Hidden until the queue
+            // has entries. Supports remove, reorder (up/down), and clear.
+            '<div id="v3-queue-tray" class="hidden -mx-6 md:-mx-8 px-6 md:px-8 py-2 mb-4 bg-fb-card/40 border-b border-fb-border/30">' +
+            '<div class="flex items-center gap-3">' +
+            '<span class="text-xs text-fb-textDim font-medium shrink-0">Up next</span>' +
+            '<div id="v3-queue-list" class="flex-1 flex flex-col gap-0.5 overflow-y-auto max-h-24"></div>' +
+            '<div class="flex gap-1 shrink-0">' +
+            '<button id="v3-queue-play" class="text-xs bg-fb-primary hover:bg-fb-primaryHi text-white rounded-md px-2 py-1" title="Play from the top of the queue">▶</button>' +
+            '<button id="v3-queue-clear" class="text-xs bg-fb-card/60 border border-fb-border/40 text-fb-textDim hover:text-fb-text rounded-md px-2 py-1" title="Clear queue">✕</button>' +
+            '</div>' +
+            '</div></div>' +
             // Practice-aware library home: a repertoire progress meter + a
             // "Keep practicing" shelf of started-but-not-mastered songs. Shown
             // only on the grid view when not searching/filtering/selecting
@@ -3765,6 +3833,22 @@
         });
         byId('v3-songs-select').addEventListener('click', () => setSelectMode(!state.selectMode));
         byId('v3-songs-refresh')?.addEventListener('click', refreshLibrary);
+        // Queue tray (feedBack#1095): play from top, clear, and per-entry
+        // remove/move buttons. The tray is populated by _updateQueueTray().
+        byId('v3-queue-play')?.addEventListener('click', () => {
+            const q = window.feedBack && window.feedBack.playQueue;
+            if (q && q.active()) {
+                // Restart from the top: clear and start fresh with the same list.
+                const items = q.peek(1000);
+                const files = [q.peekNext() && q.peekNext().filename].concat(items.map((i) => i.filename));
+                q.clear();
+                q.start(files, { source: q.source() });
+            }
+        });
+        byId('v3-queue-clear')?.addEventListener('click', () => {
+            const q = window.feedBack && window.feedBack.playQueue;
+            if (q) { q.clear(); _updateQueueTray(); }
+        });
         // Refresh Metadata: local-only, so hide it for remote providers. The
         // button doubles as its own Stop while a pass runs (see onMetaBtnClick).
         byId('v3-songs-refresh-meta')?.addEventListener('click', onMetaBtnClick);
@@ -3821,6 +3905,7 @@
         positionToolbar();
         bindToolbarReflow();
         updateFilterBadge();
+        _updateQueueTray();   // restore the tray if a queue is active from a prior session
         state.built = true;
     }
 

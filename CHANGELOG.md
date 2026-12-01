@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Play queue from the library.** Build a custom queue from the song grid,
+  album view, or artist page. A compact tray below the toolbar shows the next
+  10 songs with per-entry remove and reorder controls. Queue all tracks from
+  an artist (album/track order) or an album. Unpinned slots inherit the
+  arrangement you were just playing, so a Rhythm/Bass session through an album
+  doesn't drop back to Lead on every advance. The artist page's "Play all"
+  and "Shuffle" now follow album/track order instead of alphabetical title
+  order. `playQueue` gains `add`, `remove`, `reorder`, and `peek` methods.
 - **Core reader for source rigs (feedpak 1.18.0).** A pack can declare what a
   MIDI part should sound like by binding a rig; core now reads that binding and
   hands it to the client instead of dropping it. Three parts: the

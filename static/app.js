@@ -1370,9 +1370,12 @@ window.feedBack.playQueue = (function () {
     // started (a gig/album/playlist never advanced). This flag rides beside the
     // wrapper chain, not through it.
     let _internalPlay = false;
+    // Arrangement pinning (feedBack#1095): remember the last-played
+    // arrangement name so an unpinned queue slot inherits it on advance.
+    let _lastArrangement = null;
     const active = () => idx >= 0 && idx < list.length;
     const hasNext = () => active() && idx < list.length - 1;
-    function clear() { list = []; idx = -1; source = ''; arrangements = null; }
+    function clear() { list = []; idx = -1; source = ''; arrangements = null; _lastArrangement = null; }
     function _play(i) {
         const fn = list[i];
         // fromQueue is the in-band signal; _internalPlay is the out-of-band one
@@ -1380,7 +1383,13 @@ window.feedBack.playQueue = (function () {
         // suffices. playSong runs its clear-guard synchronously at entry, and the
         // wrapper chain reaches it synchronously, so the flag is still set then.
         _internalPlay = true;
-        window.playSong(encodeURIComponent(fn), arrangements ? arrangements[i] : undefined, { fromQueue: true });
+        // Arrangement pinning: if this slot has no pinned arrangement (null/
+        // undefined), inherit the one the user was just playing. Note: 0 is a
+        // valid arrangement index, so we check for nullish, not falsy.
+        const pinned = arrangements ? arrangements[i] : null;
+        const arr = (pinned != null) ? pinned : (_lastArrangement != null ? _lastArrangement : undefined);
+        if (pinned != null) _lastArrangement = pinned;
+        window.playSong(encodeURIComponent(fn), arr, { fromQueue: true });
     }
     function start(files, opts) {
         files = (files || []).filter(Boolean);
@@ -1409,8 +1418,83 @@ window.feedBack.playQueue = (function () {
         _play(idx);
         return true;
     }
+    // Append files to the queue (after the current position). If the queue
+    // is not active, this just populates the list without playing.
+    function add(files, opts) {
+        files = (files || []).filter(Boolean);
+        if (!files.length) return false;
+        if (!list.length) {
+            list = files.slice();
+            idx = -1;   // populated but not yet playing
+            source = (opts && opts.source) || '';
+            arrangements = (opts && opts.arrangements) ? opts.arrangements.slice() : null;
+        } else {
+            const at = idx + 1;   // insert after the current song
+            const arr = (opts && opts.arrangements) ? opts.arrangements.slice() : null;
+            for (let i = 0; i < files.length; i++) {
+                list.splice(at + i, 0, files[i]);
+            }
+            if (arrangements && arr) {
+                for (let i = 0; i < arr.length; i++) {
+                    arrangements.splice(at + i, 0, arr[i]);
+                }
+            } else if (arr && !arrangements) {
+                // Queue had no arrangements; pad with nulls for existing entries.
+                arrangements = list.map(() => null);
+                for (let i = 0; i < arr.length; i++) {
+                    arrangements[at + i] = arr[i];
+                }
+            } else if (!arr && !arrangements) {
+                // Nothing to do for arrangements.
+            }
+            if (source && !(opts && opts.source)) source = (opts && opts.source) || source;
+        }
+        return true;
+    }
+    // Remove a file at a given index. Returns the removed filename or null.
+    function remove(i) {
+        if (i < 0 || i >= list.length) return null;
+        const fn = list.splice(i, 1)[0];
+        if (arrangements) arrangements.splice(i, 1);
+        if (i < idx) idx--;
+        else if (i === idx) {
+            // Removed the current song; stay put (the song keeps playing).
+            // If the queue is now empty, clear.
+            if (!list.length) clear();
+        }
+        return fn;
+    }
+    // Move a queue entry from one index to another.
+    function reorder(from, to) {
+        if (from < 0 || from >= list.length) return false;
+        if (to < 0 || to > list.length) return false;
+        const fn = list.splice(from, 1)[0];
+        // After removal, adjust target: removing before `to` shifts it left.
+        if (from < to) to--;
+        list.splice(to, 0, fn);
+        if (arrangements) {
+            const arr = arrangements.splice(from, 1)[0];
+            if (from < to) to--;
+            arrangements.splice(to, 0, arr);
+        }
+        if (from === idx) idx = to;
+        else if (from < idx && idx < to) idx--;
+        else if (to <= idx && from > idx) idx++;
+        return true;
+    }
+    // Return the next `count` queue entries for a tray UI.
+    function peek(count) {
+        count = count || 10;
+        const out = [];
+        const end = Math.min(list.length, idx + 1 + count);
+        for (let i = idx + 1; i < end; i++) {
+            out.push({ filename: list[i], index: i, total: list.length });
+        }
+        return out;
+    }
     return {
         start: start, advance: advance, hasNext: hasNext, active: active, clear: clear,
+        add: add, remove: remove, reorder: reorder, peek: peek,
         // True when the current song is a queue ADVANCE (song 2..N of a set),
         // false for its first song or a standalone play. The venue uses this to
         // fly in once on arrival at the set, then continue the room between
