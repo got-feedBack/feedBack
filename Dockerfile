@@ -34,7 +34,7 @@ RUN cmake -S /tmp/vgmstream -B /tmp/vgmstream/build \
 # its unfixed HIGH CVEs). Alpine is used because it's tiny and the
 # download tools don't need any of Debian's TLS baggage.
 #
-# Source: BtbN/FFmpeg-Builds (GPL static build, 7.1 series).
+# Source: BtbN/FFmpeg-Builds (GPL static build, 8.1 series).
 # BtbN publishes dated release tags (autobuild-YYYY-MM-DD-HH-MM) that
 # yield immutable URLs — the versioned tarballs never disappear, unlike
 # JVS rolling releases. Includes libvorbis (confirmed --enable-libvorbis
@@ -42,16 +42,16 @@ RUN cmake -S /tmp/vgmstream -B /tmp/vgmstream/build \
 #
 # To bump: pick a new autobuild-* tag from
 #   https://github.com/BtbN/FFmpeg-Builds/releases
-# download the two linux gpl-7.1 tarballs, re-run
-#   sha256sum ffmpeg-*-linux{64,arm64}-gpl-7.1.tar.xz
+# download the two linux gpl-8.1 tarballs, re-run
+#   sha256sum ffmpeg-*-linux{64,arm64}-gpl-8.1.tar.xz
 # and update FFMPEG_RELEASE + both SHA256 ARGs below.
 FROM alpine:3.20 AS ffmpeg-fetcher
 ARG TARGETARCH
-ARG FFMPEG_RELEASE=autobuild-2026-07-03-13-21
-ARG FFMPEG_BUILD_AMD64=ffmpeg-n7.1.5-1-g7d0e842004-linux64-gpl-7.1.tar.xz
-ARG FFMPEG_BUILD_ARM64=ffmpeg-n7.1.5-1-g7d0e842004-linuxarm64-gpl-7.1.tar.xz
-ARG FFMPEG_SHA256_AMD64=1390e1c320a1e38dae106d6d0b05a6f08eb8b30f732bc1aa0d45a4aa17f13795
-ARG FFMPEG_SHA256_ARM64=53b2e30df04d56932b7782234c9bc97abfe0bb242192ca50346474a41b100ab0
+ARG FFMPEG_RELEASE=autobuild-2026-11-30-12-45
+ARG FFMPEG_BUILD_AMD64=ffmpeg-n8.1.3-1018-g945159fc5b-linux64-gpl-8.1.tar.xz
+ARG FFMPEG_BUILD_ARM64=ffmpeg-n8.1.3-1018-g945159fc5b-linuxarm64-gpl-8.1.tar.xz
+ARG FFMPEG_SHA256_AMD64=3bd3f0fbc19de29dc1ab395ca8539cd4f202d6a95be6a7ff7a8e2ddb966f92da
+ARG FFMPEG_SHA256_ARM64=ecc3b94e08441bbb1d1ed4e1d27c6000d8f8e7069a74661db639b8228fce6fdd
 RUN apk add --no-cache curl xz \
     && arch="${TARGETARCH:-$(apk --print-arch)}" \
     && case "$arch" in \
@@ -94,9 +94,9 @@ FROM python:3.12-slim
 # Re-declare the ffmpeg ARGs so their values are available to LABEL below.
 # ARG values don't cross stage boundaries in multi-stage builds; defaults
 # must be repeated here to take effect when no --build-arg is supplied.
-ARG FFMPEG_RELEASE=autobuild-2026-07-03-13-21
-ARG FFMPEG_BUILD_AMD64=ffmpeg-n7.1.5-1-g7d0e842004-linux64-gpl-7.1.tar.xz
-ARG FFMPEG_BUILD_ARM64=ffmpeg-n7.1.5-1-g7d0e842004-linuxarm64-gpl-7.1.tar.xz
+ARG FFMPEG_RELEASE=autobuild-2026-11-30-12-45
+ARG FFMPEG_BUILD_AMD64=ffmpeg-n8.1.3-1018-g945159fc5b-linux64-gpl-8.1.tar.xz
+ARG FFMPEG_BUILD_ARM64=ffmpeg-n8.1.3-1018-g945159fc5b-linuxarm64-gpl-8.1.tar.xz
 
 # Apply latest security updates to base packages (clears glibc deb13u3 and
 # similar). Done first so any subsequent installs resolve against the
