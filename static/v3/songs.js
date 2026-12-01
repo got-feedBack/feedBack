@@ -2792,7 +2792,9 @@
         host.querySelector('[data-ap-back]')?.addEventListener('click', closeArtistPage);
         // Play all / Shuffle → the shared playQueue (same path as Play-album).
         const startQueue = (shuffle) => {
-            let files = songs.map((s) => s.filename).filter(Boolean);
+            // page.files is album/track order (the artist_page SQL); the
+            // `songs` array above is title-sorted from /api/library.
+            let files = (page.files || songs.map((s) => s.filename)).filter(Boolean);
             if (!files.length) return;
             if (shuffle) {
                 files = files.slice();
