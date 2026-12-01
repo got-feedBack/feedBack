@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Library index missing Drums for drum+bass (and drum-only) packs (#1027).**
+  The editor strips a drum arrangement down to a top-level `drum_tab:` key on
+  save, so the manifest's `arrangements[]` carried no drum-named entry. The
+  player's arrangement picker synthesises a Drums placeholder for this shape
+  (post-#1017), but the library scanner path (`extract_meta`) read only
+  `manifest["arrangements"]` — the library's arrangement list and instrument
+  filters advertised no drums while the picker did. `extract_meta()` now appends
+  a metadata-only `Drums` entry when the manifest opts into a non-blank
+  `drum_tab` and no arrangement is drum-named (type `drums`/`drum` or a drum
+  keyword in the name), then lets the existing sort place and index it.
+  Reader-side only; the loader's type-only routing rule is untouched.
+
 ### Added
 - **Core reader for source rigs (feedpak 1.18.0).** A pack can declare what a
   MIDI part should sound like by binding a rig; core now reads that binding and
